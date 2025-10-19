@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Trainer FPH21 — Mapeo Sección</title>
+<style>
+  :root { --bg:#0b0c10; --card:#121318; --fg:#e6e6e6; --muted:#a7a7a7; --ok:#22c55e; --bad:#ef4444; --warn:#f59e0b; --accent:#3b82f6; }
+  body { margin:0; font-family:system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; background:var(--bg); color:var(--fg); }
+  header { padding:16px 20px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)); position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; font-weight:700; letter-spacing:.2px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
+  .control { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--muted); }
+  select, input[type="number"], button { background:#1b1d24; color:var(--fg); border:1px solid #2a2d36; border-radius:10px; padding:8px 10px; font-size:14px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:transparent; color:white; }
+  button.ghost { background:#1b1d24; }
+  button.ok { background:var(--ok); color:#05160b; border-color:transparent; }
+  button.warn { background:var(--warn); color:#241700; border-color:transparent; }
+  button.bad { background:var(--bad); color:#2a0808; border-color:transparent; }
+  .wrap { max-width:1100px; margin:16px auto; padding:0 16px 32px; }
+  .card { background:var(--card); border:1px solid #22232b; border-radius:16px; padding:18px; }
+  .grid { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; }
+  .prompt { font-size:18px; font-weight:600; line-height:1.25; }
+  .muted { color:var(--muted); }
+  .big { font-size:36px; font-weight:800; letter-spacing:.5px; }
+  .timer { font-variant-numeric:tabular-nums; }
+  .inputRow { display:flex; gap:10px; align-items:center; margin-top:14px; }
+  .stats { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid #282a33; padding:8px 10px; text-align:left; }
+  tr.correct { background:rgba(34,197,94,.08); }
+  tr.incorrect { background:rgba(239,68,68,.08); }
+  .pill { padding:2px 8px; border-radius:999px; font-weight:700; font-size:12px; }
+  .pill.ok { background:rgba(34,197,94,.18); color:#a7f3d0; }
+  .pill.bad { background:rgba(239,68,68,.18); color:#fecaca; }
+  .kbd { background:#20222b; border:1px solid #2e303a; padding:2px 6px; border-radius:6px; font-size:12px; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .nowrap { white-space:nowrap; }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+  .switch input { display:none; }
+  .switch .dot { width:36px; height:20px; background:#2a2d36; border-radius:999px; position:relative; }
+  .switch .dot::after { content:""; width:14px; height:14px; position:absolute; top:3px; left:3px; background:#777; border-radius:50%; transition:.18s ease; }
+  .switch input:checked + .dot::after { left:19px; background:#fff; }
+  .small { font-size:12px; }
+  @media (max-width:900px){ .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trainer FPH21 — localizar sección por tema</h1>
+  <div class="controls">
+    <div class="control">Tiempo: 
+      <select id="selTime">
+        <option value="3">3 s</option>
+        <option value="5" selected>5 s</option>
+        <option value="10">10 s</option>
+      </select>
+    </div>
+    <div class="control">Rango secciones:
+      <input id="fromSec" type="number" min="1" max="21" value="1" style="width:68px">–
+      <input id="toSec" type="number" min="1" max="21" value="21" style="width:68px">
+      <button id="btnApply" class="ghost">Aplicar</button>
+    </div>
+    <div class="control">
+      <label class="switch small">
+        <input id="repeatWrong" type="checkbox" checked>
+        <span class="dot"></span>
+      </label>
+      Repetir fallos
+    </div>
+    <div class="control">
+      <button id="btnExport" class="ghost">Exportar CSV</button>
+    </div>
+    <div class="control">
+      <span class="muted small">Atajos: <span class="kbd">Enter</span> enviar · <span class="kbd">S</span> saltar · <span class="kbd">R</span> repetir</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="muted">Prompt</div>
+          <div id="prompt" class="prompt">—</div>
+        </div>
+        <div class="nowrap" style="text-align:right">
+          <div class="muted">Tiempo</div>
+          <div id="countdown" class="big timer">00.0</div>
+        </div>
+      </div>
+
+      <div class="inputRow">
+        <input id="answer" type="number" min="1" max="21" placeholder="Tu respuesta (1–21)" style="flex:1" />
+        <button id="btnSubmit" class="primary">Responder</button>
+        <button id="btnSkip" class="warn">Saltar</button>
+        <button id="btnRepeat" class="ghost" title="Repetir última">Repetir</button>
+      </div>
+
+      <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="stats">
+          <div><b id="statTotal">0</b> preguntas</div>
+          <div><b id="statOk">0</b> aciertos (<span id="statPct">0%</span>)</div>
+          <div>t. medio acierto: <b id="statAvg">—</b></div>
+          <div>racha: <b id="statStreak">0</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="muted">Resultado</div>
+        <div id="feedback">—</div>
+      </div>
+      <div style="margin-top:10px; font-size:13px; color:var(--muted)">
+        Objetivo: escribe la **sección** FPH21 (1–21) que corresponde al tema mostrado.
+      </div>
+      <ul style="margin:8px 0 0 18px; color:var(--muted); font-size:12px; line-height:1.5">
+        <li>Ej.: “Water Mist Fire Suppression Systems” ⇒ <b>16</b></li>
+        <li>“Types of Building Construction” ⇒ <b>19</b></li>
+        <li>“Smoke Movement in Buildings” ⇒ <b>18</b></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px; overflow:auto;">
+    <div class="row" style="margin-bottom:8px;">
+      <div class="muted">Historial</div>
+    </div>
+    <table id="logTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Prompt</th>
+          <th>Tu resp.</th>
+          <th>Correcta</th>
+          <th>¿Acierto?</th>
+          <th>Tiempo (s)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+/** Dataset inicial (añade/edita lo que quieras). 
+ *  Cada ítem: { q: "texto prompt", sec: número de sección correcta (1–21) } 
+ *  He puesto ejemplos reales de FPH21 para que empieces:
+ */
+const MASTER_DATA = [
+  { q: "An Overview of the Fire Problem", sec: 3 },
+  { q: "Fire Loss Investigation", sec: 3 },
+  { q: "Introduction to Fire Modeling", sec: 3 },
+  { q: "Community Risk Reduction", sec: 5 },
+  { q: "Ignitible (Flammable and Combustible) Liquids (materials)", sec: 6 },
+  { q: "Dusts (explosibility)", sec: 6 },
+  { q: "Storage of Ignitible (Flammable and Combustible) Liquids", sec: 7 },
+  { q: "Storage of Gases", sec: 7 },
+  { q: "Protection of Records", sec: 9 },
+  { q: "Electric Generating Plants", sec: 9 },
+  { q: "Heating Systems, Boiler Furnaces, and Appliances", sec: 10 },
+  { q: "Ventilation of Commercial Cooking Operations", sec: 10 },
+  { q: "Waste Handling and Control", sec: 11 },
+  { q: "Planning for Public Fire-Rescue Protection", sec: 12 },
+  { q: "Information Management, GIS for Station Locations", sec: 12 },
+  { q: "Fireground Operations", sec: 13 },
+  { q: "Emergency Vehicles and Equipment", sec: 13 },
+  { q: "Fire Alarm and Signaling Systems", sec: 14 },
+  { q: "Automatic Fire Detectors", sec: 14 },
+  { q: "Water Supply Requirements for Public Supply Systems", sec: 15 },
+  { q: "Fire Pumps", sec: 15 },
+  { q: "Principles of Automatic Sprinkler System Performance", sec: 16 },
+  { q: "Automatic Sprinkler Systems", sec: 16 },
+  { q: "Water Mist Fire Suppression Systems", sec: 16 },
+  { q: "Standpipe and Hose Systems", sec: 16 },
+  { q: "Foam Extinguishing Agents and Systems", sec: 17 },
+  { q: "Clean Agents and Systems", sec: 17 },
+  { q: "Explosion Prevention and Protection", sec: 17 },
+  { q: "Smoke Movement in Buildings", sec: 18 },
+  { q: "Firestopping", sec: 18 },
+  { q: "Deflagration Venting", sec: 18 },
+  { q: "Types of Building Construction", sec: 19 },
+  { q: "Fire Resistance of Structural Members and Assemblies", sec: 19 },
+  { q: "Assessing Life Safety in Buildings", sec: 20 },
+  { q: "High-Rise Buildings", sec: 20 },
+  { q: "Industrial Occupancies", sec: 20 },
+  { q: "Passenger Vehicle Fires", sec: 21 },
+  { q: "Marine Vessels", sec: 21 },
+  { q: "Road Tunnels and Bridges", sec: 21 },
+];
+
+let pool = [...MASTER_DATA];
+let queue = [];
+let current = null;
+let idx = 0;
+let lastItem = null;
+
+let timerId = null;
+let tLeft = 0;
+let tPerQ = 5;
+let tStart = 0;
+
+const el = (id)=>document.getElementById(id);
+const $prompt = el("prompt");
+const $count = el("countdown");
+const $ans = el("answer");
+const $submit = el("btnSubmit");
+const $skip = el("btnSkip");
+const $repeat = el("btnRepeat");
+const $selTime = el("selTime");
+const $from = el("fromSec");
+const $to = el("toSec");
+const $apply = el("btnApply");
+const $repeatWrong = el("repeatWrong");
+const $feedback = el("feedback");
+const $tbody = document.querySelector("#logTable tbody");
+
+const $statTotal = el("statTotal");
+const $statOk = el("statOk");
+const $statPct = el("statPct");
+const $statAvg = el("statAvg");
+const $statStreak = el("statStreak");
+
+let stats = { total:0, ok:0, sumOkTime:0, streak:0 };
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function applyRange(){
+  const a = Math.max(1, Number($from.value)||1);
+  const b = Math.min(21, Number($to.value)||21);
+  const low = Math.min(a,b), high = Math.max(a,b);
+  pool = MASTER_DATA.filter(x => x.sec>=low && x.sec<=high);
+  queue = shuffle([...pool]);
+  feedback("Filtro aplicado: secciones "+low+"–"+high, "muted");
+  if(!current) nextQ();
+}
+
+function setTimePerQ(){
+  tPerQ = Number($selTime.value)||5;
+  feedback("Tiempo por pregunta: "+tPerQ+" s", "muted");
+}
+
+function formatSec(s){ return (Math.round(s*10)/10).toFixed(1); }
+
+function startTimer(){
+  clearInterval(timerId);
+  tLeft = tPerQ;
+  tStart = performance.now();
+  $count.textContent = tLeft.toFixed(1);
+  timerId = setInterval(()=>{
+    const elapsed = (performance.now()-tStart)/1000;
+    const remain = Math.max(0, tPerQ - elapsed);
+    tLeft = remain;
+    $count.textContent = formatSec(remain);
+    if(remain<=0){ clearInterval(timerId); timeUp(); }
+  }, 50);
+}
+
+function timeUp(){
+  // Marca incorrecto por tiempo
+  finalize(false, current.sec, current.sec, tPerQ, true);
+}
+
+function feedback(msg, kind){
+  let color = "var(--fg)";
+  if(kind==="ok") color="var(--ok)"; else
+  if(kind==="bad") color="var(--bad)"; else
+  if(kind==="warn") color="var(--warn)"; else
+  if(kind==="muted") color="var(--muted)";
+  $feedback.innerHTML = `<span style="color:${color}">${msg}</span>`;
+}
+
+function nextQ(force=false){
+  if(queue.length===0){
+    queue = shuffle([...pool]);
+  }
+  current = queue.shift();
+  idx += 1;
+  $prompt.textContent = current.q;
+  $ans.value = "";
+  $ans.focus();
+  startTimer();
+}
+
+function updateStats(ok, t){
+  stats.total++;
+  if(ok){ stats.ok++; stats.streak++; stats.sumOkTime += t; }
+  else { stats.streak = 0; }
+  $statTotal.textContent = stats.total;
+  $statOk.textContent = stats.ok;
+  $statPct.textContent = stats.total ? Math.round(100*stats.ok/stats.total)+"%" : "0%";
+  $statAvg.textContent = stats.ok ? formatSec(stats.sumOkTime/stats.ok)+" s" : "—";
+  $statStreak.textContent = stats.streak;
+}
+
+function logRow(n, prompt, your, corr, ok, t){
+  const tr = document.createElement("tr");
+  tr.className = ok ? "correct" : "incorrect";
+  tr.innerHTML = `
+    <td>${n}</td>
+    <td>${prompt}</td>
+    <td>${your}</td>
+    <td>${corr}</td>
+    <td>${ ok ? '<span class="pill ok">OK</span>' : '<span class="pill bad">X</span>' }</td>
+    <td>${formatSec(t)}</td>
+  `;
+  $tbody.prepend(tr);
+}
+
+function finalize(ok, yourAns, correctAns, tElapsed, byTime=false){
+  clearInterval(timerId);
+  const n = idx;
+  logRow(n, current.q, yourAns, correctAns, ok, tElapsed);
+  updateStats(ok, tElapsed);
+  lastItem = current;
+
+  if(ok){
+    feedback(`✅ ¡Correcto! Era la sección ${correctAns}.`, "ok");
+  } else {
+    if(byTime) feedback(`⏱️ Tiempo agotado. Correcta: sección ${correctAns}.`, "warn");
+    else feedback(`❌ Incorrecto. Correcta: sección ${correctAns}.`, "bad");
+    if($repeatWrong.checked){
+      // reinsertar más adelante
+      const delay = Math.min(5, Math.max(2, Math.floor(Math.random()*4)+2));
+      setTimeout(()=> queue.push(current), delay);
+    }
+  }
+  // siguiente
+  setTimeout(()=> nextQ(), 300);
+}
+
+function submit(){
+  if(!current) return;
+  const v = Number($ans.value);
+  const stop = performance.now();
+  const tElapsed = Math.min(tPerQ, (stop - tStart)/1000);
+  if(!v || v<1 || v>21){
+    feedback("Introduce un número de sección válido (1–21).", "warn");
+    $ans.focus(); return;
+  }
+  const ok = (v === current.sec);
+  finalize(ok, v, current.sec, tElapsed, false);
+}
+
+function skip(){
+  clearInterval(timerId);
+  // Empuja la actual al final si se desea reforzar
+  queue.push(current);
+  feedback("⏭️ Pregunta saltada. Se reprograma más tarde.", "muted");
+  setTimeout(()=> nextQ(), 150);
+}
+
+function repeatLast(){
+  if(!lastItem){ feedback("No hay última pregunta para repetir.", "muted"); return; }
+  // Inserta la última inmediatamente
+  queue.unshift(lastItem);
+  idx -= 1; // para que conserve numeración al repetir
+  nextQ(true);
+}
+
+function exportCSV(){
+  const rows = [["#", "Prompt", "Tu respuesta", "Correcta", "Acierto", "Tiempo (s)"]];
+  // Tomamos del DOM (más simple)
+  const trs = Array.from($tbody.querySelectorAll("tr")).reverse(); // orden cronológico
+  trs.forEach((tr,i)=>{
+    const tds = tr.querySelectorAll("td");
+    rows.push([
+      tds[0].textContent,
+      tds[1].textContent.replaceAll('"','""'),
+      tds[2].textContent,
+      tds[3].textContent,
+      /OK/.test(tds[4].textContent) ? "OK" : "X",
+      tds[5].textContent
+    ]);
+  });
+  const csv = rows.map(r => r.map(c => /[",\n]/.test(c) ? `"${c}"` : c).join(",")).join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const stamp = new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+  a.download = `trainer-fph21-${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Eventos
+$submit.addEventListener("click", submit);
+$skip.addEventListener("click", skip);
+$repeat.addEventListener("click", repeatLast);
+$apply.addEventListener("click", applyRange);
+$selTime.addEventListener("change", setTimePerQ);
+$ans.addEventListener("keydown", (e)=>{ if(e.key==="Enter") submit(); });
+
+document.addEventListener("keydown", (e)=>{
+  if(e.target === $ans) return; // deja que Enter funcione en input
+  if(e.key.toLowerCase()==="s"){ e.preventDefault(); skip(); }
+  if(e.key.toLowerCase()==="r"){ e.preventDefault(); repeatLast(); }
+});
+
+setTimePerQ();
+applyRange(); // inicializa pool/cola y lanza primera
+</script>
+</body>
+</html>

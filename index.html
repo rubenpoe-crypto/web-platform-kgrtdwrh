@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CFPS Lightning Trainer — FPH21 (Todas las secciones) · 5 s</title>
+<style>
+  :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+  body{margin:0;background:#f6f7f9;color:#111;display:flex;flex-direction:column;min-height:100vh}
+  header{background:#0b74da;color:#fff;padding:14px 18px}
+  h1{margin:0;font-size:18px}
+  main{flex:1;padding:18px;max-width:1000px;margin:0 auto}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  button{padding:10px 14px;border:0;border-radius:6px;cursor:pointer}
+  button.start{background:#0b74da;color:#fff}
+  button.stop{background:#fff;color:#0b74da;border:1px solid #0b74da}
+  #questionBox{background:#fff;padding:18px;border-radius:8px;box-shadow:0 8px 24px rgba(10,20,40,.07);margin-top:12px}
+  #timer{font-weight:700;font-size:28px;color:#0b74da}
+  #prompt{margin:10px 0;font-size:16px}
+  #answerInput{width:100%;padding:10px;font-size:16px;margin-top:8px;border-radius:6px;border:1px solid #d1d5db}
+  table{width:100%;border-collapse:collapse;margin-top:16px}
+  th,td{padding:8px;border-bottom:1px solid #e6e9ef;text-align:left;font-size:13px}
+  .good{color:green;font-weight:700}
+  .bad{color:#c40000;font-weight:700}
+  .small{font-size:12px;color:#666}
+</style>
+</head>
+<body>
+<header>
+  <h1>CFPS Lightning Trainer — FPH21 (Sections 1–21)</h1>
+  <div class="small">Banco completo de capítulos principales · Cronómetro fijo: 5 s por pregunta</div>
+</header>
+
+<main>
+  <div class="controls">
+    <button class="start" id="startBtn">Comenzar ronda (10 preguntas random)</button>
+    <button class="stop" id="stopBtn" disabled>Detener</button>
+  </div>
+
+  <div id="questionBox" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>Pregunta <span id="qIndex">1</span>/<span id="qTotal">10</span></strong></div>
+      <div id="timer">5.0</div>
+    </div>
+    <div id="prompt"></div>
+    <input id="answerInput" autocomplete="off" placeholder="Sección (número) y Enter" />
+  </div>
+
+  <div id="results" style="display:none">
+    <h3>Resultados</h3>
+    <table id="resultsTable">
+      <thead><tr><th>#</th><th>Pregunta</th><th>Tu resp.</th><th>Correcta</th><th>✔/✖</th><th>Tiempo (s)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="summary"></p>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   BANCO DE PREGUNTAS · FPH21 · CAPÍTULOS PRINCIPALES (Sections 1–21)
+   Formato natural “Where can you find information about…?”
+   Campo "section": número de sección correcta.
+   ============================================================ */
+
+const bank = [
+  /* ---------------- SECTION 1 ---------------- */
+  {q:"Where can you find information about the NFPA Fire & Life Safety Ecosystem?", section:1},
+  {q:"Where can you find the main challenges to safety in the built environment?", section:1},
+  {q:"Where can you find information about codes and standards for the built environment?", section:1},
+  {q:"Where can you find legal issues for design and enforcement professionals?", section:1},
+  {q:"Where can you find guidance on fire prevention and code enforcement?", section:1},
+  {q:"Where can you find the systems approach to fire-safe building design?", section:1},
+  {q:"Where can you find information about wildland fires and the WUI?", section:1},
+  {q:"Where can you find the concept of the interconnected all-hazards fire department?", section:1},
+  {q:"Where can you find information about smart infrastructure and fire protection?", section:1},
+
+  /* ---------------- SECTION 2 ---------------- */
+  {q:"Where can you find the physics and chemistry of fire?", section:2},
+  {q:"Where can you find information on physics of fire configuration?", section:2},
+  {q:"Where can you find fire hazards of materials and products (overview)?", section:2},
+  {q:"Where can you find an introduction to compartment fires?", section:2},
+  {q:"Where can you find basics of fire containment (fundamentals)?", section:2},
+  {q:"Where can you find fundamentals of fire detection (basics)?", section:2},
+  {q:"Where can you find the theory of fire extinguishment?", section:2},
+  {q:"Where can you find information about explosions (fundamentals)?", section:2},
+
+  /* ---------------- SECTION 3 ---------------- */
+  {q:"Where can you find an overview of the fire problem?", section:3},
+  {q:"Where can you find guidance on fire loss investigation?", section:3},
+  {q:"Where can you find information on fire incident data from collection to use?", section:3},
+  {q:"Where can you find an introduction to fire modeling?", section:3},
+  {q:"Where can you find fire hazard analysis techniques?", section:3},
+  {q:"Where can you find fire risk analysis methods?", section:3},
+  {q:"Where can you find closed-form enclosure fire calculations?", section:3},
+  {q:"Where can you find the role of performance-based codes and standards in fire safety design?", section:3},
+  {q:"Where can you find an overview of performance-based fire protection design?", section:3},
+
+  /* ---------------- SECTION 4 ---------------- */
+  {q:"Where can you find information about human behavior in fire?", section:4},
+  {q:"Where can you find calculation methods for egress prediction?", section:4},
+  {q:"Where can you find guidance on facilitating occupant movement during emergencies?", section:4},
+  {q:"Where can you find techniques of crowd management?", section:4},
+
+  /* ---------------- SECTION 5 ---------------- */
+  {q:"Where can you find information about community risk reduction programs?", section:5},
+  {q:"Where can you find principles and techniques of fire and life safety education?", section:5},
+  {q:"Where can you find fire and life safety education messages?", section:5},
+  {q:"Where can you find evaluation techniques for fire and life safety education?", section:5},
+  {q:"Where can you find guidance for educators acting as PIOs and media relations?", section:5},
+  {q:"Where can you find strategies for reaching high-risk groups?", section:5},
+  {q:"Where can you find information about youth firesetting?", section:5},
+
+  /* ---------------- SECTION 6 ---------------- */
+  {q:"Where can you find an overview of fire hazards of materials?", section:6},
+  {q:"Where can you find the effects of combustion products on life safety?", section:6},
+  {q:"Where can you find concepts and protocols of fire testing?", section:6},
+  {q:"Where can you find information about wood and wood-based products?", section:6},
+  {q:"Where can you find information about fibers and textiles?", section:6},
+  {q:"Where can you find information about upholstered furniture and mattresses?", section:6},
+  {q:"Where can you find fire-retardant/flame-resistant treatment of cellulosic materials?", section:6},
+  {q:"Where can you find additive flame retardants?", section:6},
+  {q:"Where can you find information about dusts (material hazard)?", section:6},
+  {q:"Where can you find information about metals (material hazard)?", section:6},
+  {q:"Where can you find information about gases (material hazard)?", section:6},
+  {q:"Where can you find information about medical gases (material hazard)?", section:6},
+  {q:"Where can you find information about ignitible (flammable and combustible) liquids (material)?", section:6},
+  {q:"Where can you find information about polymeric materials?", section:6},
+  {q:"Where can you find information about pesticides (material hazard)?", section:6},
+  {q:"Where can you find information about explosives and blasting agents (material)?", section:6},
+  {q:"Where can you find information about manufacture and storage of aerosol products (material)?", section:6},
+  {q:"Where can you find information about solid and liquid oxidizers (material)?", section:6},
+  {q:"Where can you find information about organic peroxides (material hazard)?", section:6},
+  {q:"Where can you find tables and charts related to materials?", section:6},
+
+  /* ---------------- SECTION 7 ---------------- */
+  {q:"Where can you find storage and handling of solid fuels?", section:7},
+  {q:"Where can you find storage of ignitible (flammable and combustible) liquids (storage)?", section:7},
+  {q:"Where can you find storage of gases (storage)?", section:7},
+  {q:"Where can you find storage and handling of chemicals (general)?", section:7},
+  {q:"Where can you find hazardous waste control?", section:7},
+
+  /* ---------------- SECTION 8 ---------------- */
+  {q:"Where can you find information about air-moving equipment (special equipment)?", section:8},
+  {q:"Where can you find information about chemical processing equipment?", section:8},
+  {q:"Where can you find information about material handling equipment?", section:8},
+  {q:"Where can you find information about automated equipment?", section:8},
+  {q:"Where can you find information about lasers (industrial use)?", section:8},
+  {q:"Where can you find information about protection of electronic equipment?", section:8},
+  {q:"Where can you find information about heat transfer systems and fluids?", section:8},
+  {q:"Where can you find information about industrial/commercial heat utilization equipment?", section:8},
+  {q:"Where can you find information about oil quenching and molten salt baths?", section:8},
+  {q:"Where can you find information about stationary combustion engines and fuel cells?", section:8},
+  {q:"Where can you find information about fluid power systems?", section:8},
+  {q:"Where can you find information about industrial refrigeration systems?", section:8},
+  {q:"Where can you find information about photovoltaic systems (PV)?", section:8},
+  {q:"Where can you find information about energy storage systems (ESS) equipment?", section:8},
+
+  /* ---------------- SECTION 9 ---------------- */
+  {q:"Where can you find information on woodworking facilities and processes?", section:9},
+  {q:"Where can you find information on spray finishing and powder coating operations?", section:9},
+  {q:"Where can you find information on dipping and coating processes?", section:9},
+  {q:"Where can you find plastics industry and related process hazards?", section:9},
+  {q:"Where can you find information on metalworking processes (facility/process)?", section:9},
+  {q:"Where can you find information on cannabis processing facilities?", section:9},
+  {q:"Where can you find storage and bulk handling for grain elevator and milling operations?", section:9},
+  {q:"Where can you find information on protection of records?", section:9},
+  {q:"Where can you find information on semiconductor manufacturing (facilities)?", section:9},
+  {q:"Where can you find information on oilseed solvent extraction plants?", section:9},
+  {q:"Where can you find information on protection of wastewater treatment plants?", section:9},
+  {q:"Where can you find fire protection for laboratories using chemicals?", section:9},
+  {q:"Where can you find fire protection for telecommunications facilities?", section:9},
+  {q:"Where can you find fire protection for electric generating plants?", section:9},
+  {q:"Where can you find information on nuclear facilities (fire protection)?", section:9},
+  {q:"Where can you find information on mining and mineral processing?", section:9},
+  {q:"Where can you find information on oxygen-enriched atmospheres (facilities/process)?", section:9},
+
+  /* ---------------- SECTION 10 ---------------- */
+  {q:"Where can you find information about emergency and standby power supplies (building services)?", section:10},
+  {q:"Where can you find information about electrical systems and appliances (building services)?", section:10},
+  {q:"Where can you find information about heating systems, boilers, furnaces, and appliances?", section:10},
+  {q:"Where can you find information about building transportation systems (elevators, etc.)?", section:10},
+  {q:"Where can you find information about air-conditioning and ventilating systems (building)?", section:10},
+  {q:"Where can you find information about ventilation of commercial cooking operations?", section:10},
+
+  /* ---------------- SECTION 11 ---------------- */
+  {q:"Where can you find information on waste handling and control (prevention)?", section:11},
+  {q:"Where can you find information on housekeeping practices (prevention)?", section:11},
+  {q:"Where can you find site design for fire safety (prevention)?", section:11},
+  {q:"Where can you find fire hazards of construction, alteration, and demolition of buildings?", section:11},
+  {q:"Where can you find welding, cutting, and other hot work (hazards/control)?", section:11},
+  {q:"Where can you find control of electrostatic ignition sources?", section:11},
+  {q:"Where can you find information about lightning protection systems?", section:11},
+
+  /* ---------------- SECTION 12 ---------------- */
+  {q:"Where can you find planning for public fire-rescue protection?", section:12},
+  {q:"Where can you find organizational benchmarking and performance evaluation for fire departments?", section:12},
+  {q:"Where can you find needs assessment and hazard analysis for fire-rescue?", section:12},
+  {q:"Where can you find managing fire-rescue departments (administration)?", section:12},
+  {q:"Where can you find information management, computer tech, and GIS for station locations and response?", section:12},
+  {q:"Where can you find legal liability of fire service organizations for negligent firefighting?", section:12},
+  {q:"Where can you find guidance on discrimination and harassment in the fire service?", section:12},
+  {q:"Where can you find safety, medical, and health issues and programs (fire service)?", section:12},
+  {q:"Where can you find protective clothing and equipment for fire and emergency services?", section:12},
+  {q:"Where can you find effect of building construction and fire protection systems on firefighter safety?", section:12},
+  {q:"Where can you find training programs for fire and emergency service personnel?", section:12},
+  {q:"Where can you find fire rescue stations and fire service training centers?", section:12},
+  {q:"Where can you find disaster planning and response services (organizational)?", section:12},
+  {q:"Where can you find public emergency services alarm, dispatch, and communications systems?", section:12},
+  {q:"Where can you find pre-incident planning for industrial and municipal emergency response?", section:12},
+
+  /* ---------------- SECTION 13 ---------------- */
+  {q:"Where can you find fireground operations (tactics/strategy)?", section:13},
+  {q:"Where can you find organizing search and rescue operations?", section:13},
+  {q:"Where can you find EMS and the fire department (integration)?", section:13},
+  {q:"Where can you find emergency vehicles and equipment (operations)?", section:13},
+  {q:"Where can you find information about fire streams (operations)?", section:13},
+  {q:"Where can you find alternate water supplies (emergency operations)?", section:13},
+  {q:"Where can you find public fire protection and hazardous materials management (overview)?", section:13},
+  {q:"Where can you find managing the response to hazardous materials incidents?", section:13},
+  {q:"Where can you find aircraft response (emergency operations)?", section:13},
+  {q:"Where can you find wildland fire management (operations)?", section:13},
+  {q:"Where can you find ASHE/Active Shooter-Hostile Event operations (fire service)?", section:13},
+  {q:"Where can you find fireground operations for energy storage systems (ESS)?", section:13},
+
+  /* ---------------- SECTION 14 ---------------- */
+  {q:"Where can you find fire alarm and signaling systems (overview)?", section:14},
+  {q:"Where can you find automatic fire detectors (types/selection)?", section:14},
+  {q:"Where can you find notification appliances (audible/visual)?", section:14},
+  {q:"Where can you find fire alarm system interconnections?", section:14},
+  {q:"Where can you find inspection, testing, and maintenance of fire alarm/signaling systems?", section:14},
+  {q:"Where can you find household fire warning equipment?", section:14},
+  {q:"Where can you find fire protection surveillance and security services?", section:14},
+  {q:"Where can you find gas and vapor detection systems and monitors?", section:14},
+  {q:"Where can you find carbon monoxide detection?", section:14},
+  {q:"Where can you find fuel gases detection?", section:14},
+
+  /* ---------------- SECTION 15 ---------------- */
+  {q:"Where can you find fixed water storage supplies for fire protection?", section:15},
+  {q:"Where can you find water supply requirements for public supply (fire protection)?", section:15},
+  {q:"Where can you find hydraulics for fire protection (calculations)?", section:15},
+  {q:"Where can you find water supplies for sprinkler systems?", section:15},
+  {q:"Where can you find corrosion in fire sprinkler systems (water supply context)?", section:15},
+  {q:"Where can you find fire pumps (selection/operation)?", section:15},
+  {q:"Where can you find fire pump controllers and power supply arrangements for motor-driven pumps?", section:15},
+
+  /* ---------------- SECTION 16 ---------------- */
+  {q:"Where can you find principles of automatic sprinkler system performance?", section:16},
+  {q:"Where can you find information about automatic sprinklers (components/operation)?", section:16},
+  {q:"Where can you find automatic sprinkler systems (design/performance)?", section:16},
+  {q:"Where can you find supporting water-based systems (valves, backflow, etc.)?", section:16},
+  {q:"Where can you find sprinkler systems for storage facilities (design guidance)?", section:16},
+  {q:"Where can you find residential sprinkler systems?", section:16},
+  {q:"Where can you find ultra-high-speed water spray systems?", section:16},
+  {q:"Where can you find water mist fire suppression systems?", section:16},
+  {q:"Where can you find water spray protection (applications)?", section:16},
+  {q:"Where can you find standpipe and hose systems?", section:16},
+  {q:"Where can you find care and maintenance of water-based extinguishing systems?", section:16},
+
+  /* ---------------- SECTION 17 ---------------- */
+  {q:"Where can you find carbon dioxide (CO₂) fire suppression and application systems?", section:17},
+  {q:"Where can you find chemical extinguishing agents and systems (non-water)?", section:17},
+  {q:"Where can you find water and water additives for fire suppression (agents)?", section:17},
+  {q:"Where can you find foam extinguishing agents and systems?", section:17},
+  {q:"Where can you find portable fire extinguisher applications, use, and maintenance?", section:17},
+  {q:"Where can you find clean agents and systems (special hazards)?", section:17},
+  {q:"Where can you find application of gaseous agents to special hazards fire protection?", section:17},
+  {q:"Where can you find explosion prevention and protection (systems/agents context)?", section:17},
+
+  /* ---------------- SECTION 18 ---------------- */
+  {q:"Where can you find confinement of fire in buildings (compartmentation)?", section:18},
+  {q:"Where can you find guidance on interior finish (fire performance)?", section:18},
+  {q:"Where can you find smoke movement in buildings (control/behavior)?", section:18},
+  {q:"Where can you find venting practices (smoke/heat control)?", section:18},
+  {q:"Where can you find firestopping (barriers/penetrations)?", section:18},
+  {q:"Where can you find deflagration venting?", section:18},
+
+  /* ---------------- SECTION 19 ---------------- */
+  {q:"Where can you find fundamentals of structurally safe building design?", section:19},
+  {q:"Where can you find building construction types (classification)?", section:19},
+  {q:"Where can you find modular construction (structural fire protection)?", section:19},
+  {q:"Where can you find fire resistance of structural members and assemblies?", section:19},
+  {q:"Where can you find structural fire safety for one- and two-family dwellings?", section:19},
+  {q:"Where can you find analyzing structural fire damage?", section:19},
+  {q:"Where can you find structural fire safety calculation methods?", section:19},
+
+  /* ---------------- SECTION 20 ---------------- */
+  {q:"Where can you find assessing life safety in buildings (occupancy context)?", section:20},
+  {q:"Where can you find board and care facilities (occupancy)?", section:20},
+  {q:"Where can you find lodging establishments and university housing (occupancy)?", section:20},
+  {q:"Where can you find apartment buildings (occupancy)?", section:20},
+  {q:"Where can you find one- and two-family dwellings (occupancy)?", section:20},
+  {q:"Where can you find manufactured housing (occupancy)?", section:20},
+  {q:"Where can you find high-rise buildings (occupancy)?", section:20},
+  {q:"Where can you find assembly occupancies?", section:20},
+  {q:"Where can you find mercantile occupancies?", section:20},
+  {q:"Where can you find business occupancies?", section:20},
+  {q:"Where can you find educational occupancies?", section:20},
+  {q:"Where can you find day-care occupancies?", section:20},
+  {q:"Where can you find detention and correctional occupancies?", section:20},
+  {q:"Where can you find health care occupancies?", section:20},
+  {q:"Where can you find storage occupancies (occupancy chapter)?", section:20},
+  {q:"Where can you find museums, libraries, and places of worship (occupancy)?", section:20},
+  {q:"Where can you find industrial occupancies (occupancy chapter)?", section:20},
+  {q:"Where can you find occupancies in special structures?", section:20},
+
+  /* ---------------- SECTION 21 ---------------- */
+  {q:"Where can you find passenger vehicle fires (transportation fire safety)?", section:21},
+  {q:"Where can you find fire safety in commercial vehicles?", section:21},
+  {q:"Where can you find automotive and marine service station operations?", section:21},
+  {q:"Where can you find alternative-fueled vehicles and fueling?", section:21},
+  {q:"Where can you find fuel cell vehicles (transportation fire safety)?", section:21},
+  {q:"Where can you find recreational vehicles (RV) fire safety?", section:21},
+  {q:"Where can you find fixed guideway transit and light rail systems?", section:21},
+  {q:"Where can you find rail transportation systems (fire safety)?", section:21},
+  {q:"Where can you find marine vessels (transportation fire safety)?", section:21},
+  {q:"Where can you find road tunnels and bridges (transportation fire safety)?", section:21}
+];
+
+/* ============== LÓGICA DEL TRAINER (5 s por pregunta) ================= */
+const LIMIT_S = 5;           // 5 segundos por pregunta (fijo)
+const ROUND_SIZE = 10;       // 10 preguntas por ronda
+let order = [], idx = 0, results = [];
+let startTime = 0, timer = null;
+
+const startBtn = document.getElementById('startBtn');
+const stopBtn  = document.getElementById('stopBtn');
+const qBox     = document.getElementById('questionBox');
+const timerEl  = document.getElementById('timer');
+const promptEl = document.getElementById('prompt');
+const ans      = document.getElementById('answerInput');
+const qIndexEl = document.getElementById('qIndex');
+const qTotalEl = document.getElementById('qTotal');
+const resDiv   = document.getElementById('results');
+const resBody  = document.querySelector('#resultsTable tbody');
+const summary  = document.getElementById('summary');
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
+
+function startRound(){
+  results = [];
+  idx = 0;
+  order = bank.slice();
+  shuffle(order);
+  order = order.slice(0, ROUND_SIZE);
+  qTotalEl.textContent = ROUND_SIZE;
+  resDiv.style.display = 'none';
+  qBox.style.display = '';
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  nextQ();
+}
+
+function stopRound(){
+  clearInterval(timer);
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  qBox.style.display = 'none';
+  renderResults();
+}
+
+function nextQ(){
+  if(idx >= order.length){ stopRound(); return; }
+  const q = order[idx];
+  qIndexEl.textContent = idx+1;
+  promptEl.textContent = q.q;
+  ans.value = '';
+  ans.focus();
+  // timer
+  startTime = performance.now();
+  const totalMs = LIMIT_S * 1000;
+  timerEl.textContent = (LIMIT_S).toFixed(1);
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    const elapsed = performance.now() - startTime;
+    const left = Math.max(0, (totalMs - elapsed)/1000);
+    timerEl.textContent = left.toFixed(1);
+    if(elapsed >= totalMs){
+      clearInterval(timer);
+      register(null, LIMIT_S);
+    }
+  }, 50);
+}
+
+function register(inputVal, forcedSec){
+  clearInterval(timer);
+  const q = order[idx];
+  const end = performance.now();
+  const elapsed = forcedSec ? forcedSec*1000 : (end - startTime);
+  const timeS = (elapsed/1000).toFixed(1);
+  let userSec = null;
+  if(inputVal !== null && /^\d+$/.test(String(inputVal).trim())){
+    userSec = Number(String(inputVal).trim());
+  }
+  results.push({q:q.q, u:userSec ?? '', c:q.section, ok:(userSec===q.section), t:timeS});
+  idx++;
+  setTimeout(nextQ, 250);
+}
+
+ans.addEventListener('keydown', (ev)=>{
+  if(ev.key === 'Enter'){
+    ev.preventDefault();
+    register(ans.value, null);
+  }
+});
+
+startBtn.onclick = startRound;
+stopBtn.onclick  = stopRound;
+
+function renderResults(){
+  resDiv.style.display = '';
+  resBody.innerHTML = '';
+  let correct = 0, totalT = 0;
+  results.forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${escapeHtml(r.q)}</td><td>${r.u}</td><td>${r.c}</td><td class="${r.ok?'good':'bad'}">${r.ok?'✔':'✖'}</td><td>${r.t}</td>`;
+    resBody.appendChild(tr);
+    if(r.ok) correct++;
+    totalT += parseFloat(r.t);
+  });
+  const avg = results.length ? (totalT/results.length).toFixed(2) : '0.00';
+  summary.textContent = `Aciertos: ${correct}/${results.length} · Tiempo medio: ${avg} s`;
+}
+
+function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+</script>
+</body>
+</html>
